@@ -1,0 +1,8 @@
+{
+  "image": "/portrait/atlas.webp",
+  "cols": 11,
+  "rows": 3,
+  "count": 33,
+  "axis": "yaw-pitch",
+  "frameSize": 320
+}

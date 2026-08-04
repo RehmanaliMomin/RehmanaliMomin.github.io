@@ -430,8 +430,13 @@ const config = {
         }
         lastCol = col;
         lastRow = row;
-        // A hair of parallax on top of the frame swap sells the depth.
-        card!.style.transform = `translate3d(${cx * 3}px, ${cy * 2}px, 0)`;
+        // The frames already carry the head turn. A partial CSS tilt on top
+        // compounds with it — the warp alone is legible but understated at
+        // 168px, and the perspective is what sells it as a turn rather than a
+        // slide. Full strength would double-count the rotation.
+        card!.style.transform =
+          `translate3d(${cx * 3}px, ${cy * 2}px, 0) ` +
+          `rotateY(${yaw * 0.5}deg) rotateX(${pitch * 0.5}deg)`;
       } else {
         card!.style.transform =
           `translate3d(${cx * 4}px, ${cy * 3}px, 0) ` +

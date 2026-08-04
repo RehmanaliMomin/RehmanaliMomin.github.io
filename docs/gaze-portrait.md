@@ -6,11 +6,15 @@ two modes, chosen automatically:
 | Mode | What it needs | How it looks |
 | --- | --- | --- |
 | `transform` | one still photo | the photo tilts in 3D toward the cursor, pupils track it |
-| `atlas` | a sprite sheet of real head-turn frames | your head actually turns — left/right, and up/down with a 2D atlas |
+| `atlas` | a sprite sheet of head-turn frames, filmed or synthesised | your head turns and your eyes move — both axes |
 
 With no assets at all it draws an inline SVG placeholder so the interaction is
-visible. The site currently runs in `transform` mode on
-`public/portrait/me.jpg`; build an atlas to upgrade it.
+visible.
+
+The site currently runs in **`atlas` mode on a synthesised atlas** — 33 frames
+warped out of the single still by `scripts/synth-gaze-atlas.py`, so the face
+turns and the eyes move without anyone filming anything. `me.jpg` stays as the
+no-JS and pre-load fallback. Real footage (step 2) still beats it.
 
 Credit: the sprite-atlas approach follows
 [gazeportrait](https://github.com/agenticnotetaking/gazeportrait) (MIT), which
@@ -45,7 +49,7 @@ they sit right.
 overlay draws opaque dots, which only works when the underlying eyes are blank
 (as in the placeholder). Over a real photo the actual irises are still there, so
 you get a doubled, slightly-wrong eye — worse than no tracking. Glasses make it
-worse again. Real eye movement needs an atlas (step 2), not an overlay.
+worse again. Real eye movement needs an atlas (step 1b or 2), not an overlay.
 
 ### Preparing the photo
 
@@ -64,6 +68,44 @@ every head landmark's distance from the crop centre is less than `side / 2`.
 And the eyes want to land around 42% of the height; centred vertically reads as
 too much forehead. 512px covers the 168px frame at 3x DPR; the source PNG was
 2.1 MB, versus 42 KB out.
+
+## Step 1b — synthesise the head turn from that one photo
+
+This is what's live. It fakes the two cues the eye actually reads as a head
+turn, from a single still:
+
+```bash
+pip install numpy pillow mediapipe
+python3 scripts/synth-gaze-atlas.py --photo original.png
+```
+
+Writes `public/portrait/atlas.{webp,json}` (11 yaw x 3 pitch = 33 frames,
+~260 KB) and the component switches to atlas mode on the next build.
+
+**Feature slide.** Under rotation a point at depth `z` moves by `z·sin(θ)`, so
+features are displaced by a depth profile peaking at the nose and falling to
+zero at the face edge. The silhouette deliberately doesn't move — shifting it
+would need the background inpainted behind the head, and a fixed outline with
+sliding features is convincing to about 20°.
+
+**Real iris movement.** The eye aperture is refilled with sclera and the actual
+iris is composited back at an offset, clipped to the eyelid polygon. The eyes
+that move are his own irises — which is why the opaque-dot overlay stays off.
+
+Two things worth knowing if you re-tune it:
+
+- Use a **parabolic** depth profile, not the cylinder's `sqrt(1-u²)`. The sqrt's
+  gradient is infinite at the face edge, which stretches pixels there without
+  bound and smears the ear and sideburn. This was visible before the fix.
+- Keep `--max-yaw` under ~25. Nothing here can invent the far side of a face.
+
+The atlas frames carry the warp, and the component adds **half** of the normal
+CSS tilt on top of them. The warp alone is legible but understated at 168px; the
+perspective is what sells it as a turn rather than a slide. Full strength would
+double-count the rotation.
+
+Crop defaults match `me.jpg`, so the atlas and the still stay registered. Pass
+the same `--crop-*` values if you change one.
 
 ## Step 2 — the real head turn (30 minutes)
 

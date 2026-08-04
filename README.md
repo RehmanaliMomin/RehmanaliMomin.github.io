@@ -43,11 +43,13 @@ It appears automatically on the home page, `/thoughts`, and the RSS feed. Set
 
 Append an entry to the `writing` array in `src/data/site.ts`.
 
-## Deploy (Netlify)
+## Deploy (GitHub Pages)
 
-1. Push this repo to GitHub.
-2. In Netlify: **Add new site → Import from Git**, pick the repo.
-3. Build command `npm run build`, publish directory `dist` (auto-detected).
-4. Add your custom domain and update `site:` in `astro.config.mjs`.
+Every push to `main` triggers `.github/workflows/deploy.yml`, which builds with
+`withastro/action` and publishes to Pages — live at
+[rehmanalimomin.github.io](https://rehmanalimomin.github.io). No other setup;
+there's nothing to run by hand.
 
-Every push to the default branch redeploys.
+For a custom domain, add it in **Settings → Pages**, drop a `public/CNAME`, and
+update `site:` in `astro.config.mjs` so canonicals, sitemap, RSS, and the OG
+image URL follow.

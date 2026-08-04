@@ -76,13 +76,21 @@ def extract(video: Path, fps: int) -> list[Path]:
     return frames
 
 
-def square(img: Image.Image, size: int) -> Image.Image:
-    """Centre-crop to a square and resize. Bias the crop upward so the head,
-    not the torso, ends up in the middle of the cell."""
+def square(
+    img: Image.Image, size: int, zoom: float = 1.0, bias: float = 0.25
+) -> Image.Image:
+    """Centre-crop to a square and resize.
+
+    `zoom` above 1 tightens the crop — phone footage framed head-and-shoulders
+    leaves the head small in a full-width square, so it usually wants 1.3-1.8.
+    `bias` places the crop vertically (0 = top, 0.5 = centre); the default
+    leans upward so the head, not the torso, lands in the middle of the cell.
+    """
     w, h = img.size
-    side = min(w, h)
-    left = (w - side) // 2
-    top = int((h - side) * 0.25)
+    side = int(min(w, h) / max(zoom, 0.01))
+    side = max(8, min(side, w, h))
+    left = int((w - side) / 2)
+    top = int((h - side) * min(max(bias, 0.0), 1.0))
     return (
         img.crop((left, top, left + side, top + side))
         .convert("RGB")
@@ -100,7 +108,7 @@ def cmd_sheet(args: argparse.Namespace) -> None:
 
     for i, path in enumerate(frames):
         with Image.open(path) as im:
-            thumb = square(im, cell)
+            thumb = square(im, cell, args.zoom, args.crop_y)
         x, y = (i % cols) * cell, (i // cols) * cell
         sheet.paste(thumb, (x, y))
         # Frame numbers are 1-based to match ffmpeg's output filenames.
@@ -138,7 +146,10 @@ def cmd_atlas(args: argparse.Namespace) -> None:
     atlas = Image.new("RGB", (grid * size, rows * size), (0, 0, 0))
     for i, path in enumerate(picks):
         with Image.open(path) as im:
-            atlas.paste(square(im, size), ((i % grid) * size, (i // grid) * size))
+            atlas.paste(
+                square(im, size, args.zoom, args.crop_y),
+                ((i % grid) * size, (i // grid) * size),
+            )
 
     out_dir = Path(args.out)
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -172,10 +183,19 @@ def main() -> None:
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
 
+    # Framing flags belong on both subcommands, so the contact sheet shows the
+    # same crop the atlas will use.
+    def framing(p: argparse.ArgumentParser) -> None:
+        p.add_argument("--zoom", type=float, default=1.0,
+                       help="tighten the crop; phone footage often wants 1.3-1.8")
+        p.add_argument("--crop-y", type=float, default=0.25,
+                       help="vertical crop placement, 0=top 0.5=centre")
+
     sheet = sub.add_parser("sheet", help="numbered contact sheet of every frame")
     sheet.add_argument("video")
     sheet.add_argument("--fps", type=int, default=30)
     sheet.add_argument("--cols", type=int, default=12)
+    framing(sheet)
     sheet.set_defaults(func=cmd_sheet)
 
     atlas = sub.add_parser("atlas", help="build atlas.webp + atlas.json")
@@ -194,6 +214,7 @@ def main() -> None:
     atlas.add_argument("--format", choices=["webp", "jpg"], default="webp")
     atlas.add_argument("--quality", type=int, default=82)
     atlas.add_argument("--out", default="public/portrait")
+    framing(atlas)
     atlas.set_defaults(func=cmd_atlas)
 
     args = ap.parse_args()

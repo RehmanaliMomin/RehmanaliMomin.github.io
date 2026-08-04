@@ -1,0 +1,136 @@
+# Gaze portrait
+
+The portrait in the homepage header turns to face the cursor. It runs in one of
+two modes, chosen automatically:
+
+| Mode | What it needs | How it looks |
+| --- | --- | --- |
+| `transform` | one still photo | the photo tilts in 3D toward the cursor, pupils track it |
+| `atlas` | a sprite sheet of real head-turn frames | your head actually turns |
+
+With no assets at all it draws an inline SVG placeholder so the interaction is
+visible. That's what ships today — there's no photo in the repo yet.
+
+Credit: the sprite-atlas approach follows
+[gazeportrait](https://github.com/agenticnotetaking/gazeportrait) (MIT), which
+does the same trick with a canvas. This implementation uses a CSS sprite
+instead, adds vertical tracking, and falls back to a single photo.
+
+## Step 1 — a still photo (5 minutes)
+
+Drop a square headshot in `public/portrait/` and point the component at it:
+
+```astro
+<GazePortrait src="/portrait/me.jpg" alt="Rehmanali Momin" />
+```
+
+That alone gives you the 3D tilt. To also track the pupils you have to tell it
+where your eyes are, as percentages of the image:
+
+```astro
+<GazePortrait
+  src="/portrait/me.jpg"
+  eyes
+  eyeLeft={[38, 43]}
+  eyeRight={[62, 43]}
+  pupilSize={5}
+/>
+```
+
+Open the image, read off the eye centres as % of width/height, and nudge until
+they sit right. Pupils on a real photo need this calibration — a few px off and
+it reads as a glitch rather than a gaze, which is why `eyes` is off by default
+for photos.
+
+## Step 2 — the real head turn (30 minutes)
+
+This is the one worth doing. You need a short video of your head sweeping
+left to right.
+
+**Shooting it.** Phone on a tripod or propped up, camera still, head centred in
+frame. Sweep once from looking hard left to looking hard right over about four
+seconds, at an even pace, **keeping your eyes on the lens the whole way** —
+that's what makes it feel like the portrait is watching you rather than looking
+past you. Even, flat lighting matters more than resolution. Don't move closer or
+further from the camera.
+
+No footage? Feed a single portrait to an image-to-video model (Kling, Runway,
+Veo) prompting a smooth left-to-right head turn, and use the result. Quality is
+hit and miss, but it's a fast way to see the effect with your own face.
+
+**Building the atlas.** Needs `ffmpeg` and Pillow:
+
+```bash
+brew install ffmpeg
+pip install pillow
+```
+
+First, find the clean sweep:
+
+```bash
+python3 scripts/build-gaze-atlas.py sheet turn.mp4
+open .gaze-work/contact-sheet.jpg
+```
+
+Every frame is numbered. Find where the sweep starts and ends — ignore the lead
+in and out — and note the two frame numbers. Then:
+
+```bash
+python3 scripts/build-gaze-atlas.py atlas turn.mp4 --start 118 --end 264
+```
+
+That writes `public/portrait/atlas.webp` and `atlas.json`. Nothing to wire up:
+the component detects the manifest at build time and switches to atlas mode.
+Reload and your head follows the cursor.
+
+Useful flags:
+
+- `--reverse` — the sweep runs right to left
+- `--grid 7 --count 49` — grid width and how many frames to sample
+- `--size 256 --quality 78` — shrink the atlas if it's over ~400 KB
+- `--out public/portrait` — where to write
+
+Frames land in `.gaze-work/` (gitignored) and are reused between the two
+commands, so re-running `atlas` with a different range is instant.
+
+### Vertical tracking
+
+The single-sweep atlas is horizontal only — pitch falls back to a few pixels of
+parallax. For true up/down tracking you need a 2D grid: one sweep per head
+height (looking up, level, down), assembled so each row is a pitch and each
+column a yaw, with `"axis": "yaw-pitch"` in the manifest. The builder doesn't
+produce those yet; `gazeportrait`'s MediaPipe pipeline is the place to start if
+you want it.
+
+## Component reference
+
+`src/components/GazePortrait.astro`
+
+| Prop | Default | Notes |
+| --- | --- | --- |
+| `src` | — | still portrait; omit for the SVG placeholder |
+| `manifest` | auto | atlas manifest URL; auto-detected at build time |
+| `size` | `168` | rendered px, square |
+| `maxYaw` | `16` | degrees of turn at full horizontal deflection |
+| `maxPitch` | `11` | degrees of tilt at full vertical deflection |
+| `eyes` | on for placeholder | overlay tracking pupils |
+| `eyeLeft` / `eyeRight` | `[37,44]` / `[63,44]` | eye centres, % of frame |
+| `pupilSize` | `5.5` | pupil diameter, % of frame |
+
+## Behaviour notes
+
+- Gaze direction is normalised against the space available on each side, so it
+  reaches full deflection at the viewport edges even though the portrait sits
+  well off-centre. Normalising against half the viewport clips the range.
+- The head leans in slightly as the cursor approaches (`gain` 0.8→1.0), but
+  proximity deliberately doesn't dominate: how far the head turns should track
+  *where* the cursor is.
+- Movement is spring-smoothed, and the rAF loop stops once it settles rather
+  than burning a frame budget while idle.
+- After ~2.6s without pointer movement it drifts in a slow figure-eight, so the
+  portrait never looks frozen. Touch devices get the drift immediately.
+- Atlas frame selection has a 0.55-cell deadband so a cursor parked on a cell
+  boundary can't strobe between two frames.
+- `prefers-reduced-motion: reduce` disables all of it and holds the neutral
+  middle frame.
+- Without JS the plain `<img>` (or the SVG) still renders.

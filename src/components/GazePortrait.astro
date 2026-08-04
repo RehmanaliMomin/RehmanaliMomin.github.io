@@ -1,0 +1,530 @@
+---
+/* ───────────────────────────────────────────────────────────────────────────
+   GazePortrait — a portrait that turns to face the cursor.
+
+   Two render modes, picked at runtime:
+
+   1. "atlas"     Real head-turn frames from a sprite sheet (best fidelity).
+                  Needs a manifest + atlas image produced by
+                  `scripts/build-gaze-atlas.py`. See docs/gaze-portrait.md.
+   2. "transform" One still photo, tilted in 3D toward the cursor. No assets
+                  beyond the photo itself. Used until an atlas exists.
+
+   With neither, it draws an inline SVG placeholder head so the interaction is
+   visible before any photo is dropped in.
+
+   Prior art / credit: the sprite-atlas idea follows
+   github.com/agenticnotetaking/gazeportrait (MIT).
+   ─────────────────────────────────────────────────────────────────────────── */
+
+import fs from "node:fs";
+import { fileURLToPath } from "node:url";
+
+interface Props {
+  /** Still portrait. Drives `transform` mode; ignored once an atlas loads. */
+  src?: string;
+  /**
+   * Atlas manifest URL. Left unset, the default atlas path is auto-detected at
+   * build time — so dropping the atlas in is enough, and visitors never eat a
+   * 404 for an atlas that doesn't exist yet.
+   */
+  manifest?: string;
+  alt?: string;
+  /** Rendered size in px (square). */
+  size?: number;
+  /** Head turn at full horizontal deflection, degrees. */
+  maxYaw?: number;
+  /** Head tilt at full vertical deflection, degrees. */
+  maxPitch?: number;
+  /** Overlay tracking pupils. Needs eye coords calibrated to your photo. */
+  eyes?: boolean;
+  /** Eye centres as [x%, y%] of the frame. */
+  eyeLeft?: [number, number];
+  eyeRight?: [number, number];
+  /** Pupil diameter as % of the frame. */
+  pupilSize?: number;
+}
+
+const DEFAULT_MANIFEST = "/portrait/atlas.json";
+
+const {
+  src,
+  manifest,
+  alt = "Portrait",
+  size = 168,
+  maxYaw = 16,
+  maxPitch = 11,
+  eyes,
+  eyeLeft = [37, 44],
+  eyeRight = [63, 44],
+  pupilSize = 5.5,
+} = Astro.props;
+
+// Resolved against this file, not cwd, so it holds in dev and in build.
+const onDisk = fileURLToPath(
+  new URL(`../../public${DEFAULT_MANIFEST}`, import.meta.url),
+);
+const manifestUrl = manifest ?? (fs.existsSync(onDisk) ? DEFAULT_MANIFEST : "");
+
+const placeholder = !src;
+// Pupils need per-photo calibration, so they're opt-in for real photos but on
+// by default for the placeholder (whose eye coords we already know).
+const showEyes = eyes ?? placeholder;
+
+const config = {
+  manifest: manifestUrl,
+  maxYaw,
+  maxPitch,
+  placeholder,
+};
+---
+
+<div
+  class="gaze"
+  data-gaze={JSON.stringify(config)}
+  style={`--gaze-size:${size}px`}
+>
+  <div class="gaze-stage">
+    <div class="gaze-card" data-gaze-card>
+      {
+        placeholder ? (
+          <svg
+            class="gaze-art gaze-art--svg"
+            viewBox="0 0 100 100"
+            aria-hidden="true"
+          >
+            <defs>
+              <clipPath id="gaze-clip">
+                <circle cx="50" cy="50" r="50" />
+              </clipPath>
+            </defs>
+            {/* Editorial line art, not a stand-in for a photo — single stroke
+                weight, site colour tokens, so it reads as deliberate until a
+                real portrait replaces it. */}
+            <g clip-path="url(#gaze-clip)">
+              <circle cx="50" cy="50" r="50" fill="var(--gaze-face)" />
+              {/* Hair as a solid mass against the line-art face — a stroked
+                  hairline reads as balding at this size. */}
+              <path
+                d="M26 47c-2-19 10-31 24-31s26 12 24 31c-3-11-7-16-12-17-5-1-9 2-14 2-6 0-11-1-15 3-3 3-5 7-7 12Z"
+                fill="var(--gaze-hair)"
+              />
+              {/* Eye whites, under the strokes, so the pupils read clearly. */}
+              <path d="M30 44q7-6 14 0q-7 5-14 0Z" fill="var(--gaze-eye)" />
+              <path d="M56 44q7-6 14 0q-7 5-14 0Z" fill="var(--gaze-eye)" />
+              <g
+                fill="none"
+                stroke="var(--gaze-line)"
+                stroke-width="1.5"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                {/* collar + shoulders */}
+                <path d="M20 100c2-14 11-21 22-24M78 100c-2-14-11-21-22-24" />
+                <path d="M42 76q8 7 16 0" />
+                {/* head: jaw up into the hairline on both sides */}
+                <path d="M26 45c0 17 7 28 15 33 5 3 13 3 18 0 8-5 15-16 15-33" />
+                {/* brows */}
+                <path d="M30 39.5q7-3.5 13 0" />
+                <path d="M57 39.5q7-3.5 13 0" />
+                {/* eyes — almonds; the tracking pupils sit on top */}
+                <path d="M30 44q7-6 14 0q-7 5-14 0Z" />
+                <path d="M56 44q7-6 14 0q-7 5-14 0Z" />
+                {/* nose + mouth */}
+                <path d="M50 47v8l-3.5 2.5" />
+                <path d="M43 64q7 4.5 14 0" />
+              </g>
+            </g>
+          </svg>
+        ) : (
+          <img
+            class="gaze-art"
+            data-gaze-frame
+            src={src}
+            alt={alt}
+            width={size}
+            height={size}
+            decoding="async"
+          />
+        )
+      }
+
+      {
+        showEyes && (
+          <>
+            <span
+              class="gaze-pupil"
+              data-gaze-pupil
+              style={`left:${eyeLeft[0]}%;top:${eyeLeft[1]}%;--pupil:${pupilSize}%`}
+            />
+            <span
+              class="gaze-pupil"
+              data-gaze-pupil
+              style={`left:${eyeRight[0]}%;top:${eyeRight[1]}%;--pupil:${pupilSize}%`}
+            />
+            {placeholder && <span class="gaze-blink" aria-hidden="true" />}
+          </>
+        )
+      }
+
+      <span class="gaze-sheen" data-gaze-sheen aria-hidden="true"></span>
+    </div>
+  </div>
+</div>
+
+<style>
+  /* A warm "paper medallion" in both themes. Inverting line art for dark mode
+     turns a filled hair mass into grey hair, so the artwork keeps its own
+     light ground and only dims slightly against a dark page. */
+  .gaze {
+    --gaze-face: #f4efe6;
+    --gaze-line: #4a443c;
+    --gaze-hair: #3b342c;
+    --gaze-eye: #fffdf9;
+    --gaze-pupil: #2a2622;
+    width: var(--gaze-size);
+    height: var(--gaze-size);
+    flex: none;
+  }
+
+  :global(:root[data-theme="dark"]) .gaze-card,
+  :global(:root[data-theme="dark"]) .gaze-pupil {
+    opacity: 0.93;
+  }
+  @media (prefers-color-scheme: dark) {
+    :global(:root:not([data-theme="light"])) .gaze-card,
+    :global(:root:not([data-theme="light"])) .gaze-pupil {
+      opacity: 0.93;
+    }
+  }
+
+  /* The stage owns the perspective so the card can rotate inside it. */
+  .gaze-stage {
+    width: 100%;
+    height: 100%;
+    perspective: 620px;
+  }
+
+  .gaze-card {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    overflow: hidden;
+    border: 1px solid var(--rule);
+    background: var(--rule);
+    transform-style: preserve-3d;
+    will-change: transform;
+    /* Only used before the first rAF frame and in reduced-motion mode. */
+    transform: translateZ(0);
+  }
+
+  .gaze-art {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    /* Atlas mode swaps this for a background-image sprite. */
+    background-repeat: no-repeat;
+  }
+
+  .gaze-card[data-mode="atlas"] .gaze-art {
+    visibility: hidden;
+  }
+  .gaze-card[data-mode="atlas"] {
+    background-repeat: no-repeat;
+  }
+
+  .gaze-pupil {
+    position: absolute;
+    width: var(--pupil);
+    aspect-ratio: 1;
+    margin: calc(var(--pupil) / -2) 0 0 calc(var(--pupil) / -2);
+    border-radius: 50%;
+    background: var(--gaze-pupil);
+    will-change: transform;
+    pointer-events: none;
+  }
+
+  /* Atlas frames already contain the eyes; drop the overlay. */
+  .gaze-card[data-mode="atlas"] .gaze-pupil,
+  .gaze-card[data-mode="atlas"] .gaze-blink {
+    display: none;
+  }
+
+  /* An eyelid sweeping down over the eye band — sits above the pupils in DOM
+     order, and matches the face fill so the eye lines vanish with it. Stops
+     short of the brows, which don't move in a blink. */
+  .gaze-blink {
+    position: absolute;
+    inset: 40% 26% auto;
+    height: 11%;
+    background: var(--gaze-face);
+    transform-origin: top center;
+    transform: scaleY(0);
+    animation: gaze-blink 6.5s ease-in-out infinite;
+    pointer-events: none;
+  }
+
+  @keyframes gaze-blink {
+    0%,
+    93%,
+    100% {
+      transform: scaleY(0);
+    }
+    95.5%,
+    96.5% {
+      transform: scaleY(1);
+    }
+  }
+
+  /* Light rakes across the face from the cursor's side. */
+  .gaze-sheen {
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background: radial-gradient(
+      circle at var(--sheen-x, 50%) var(--sheen-y, 50%),
+      rgb(255 255 255 / 0.22),
+      rgb(255 255 255 / 0) 62%
+    );
+    pointer-events: none;
+    mix-blend-mode: soft-light;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .gaze-blink {
+      animation: none;
+    }
+  }
+</style>
+
+<script>
+  type Cfg = {
+    manifest: string;
+    maxYaw: number;
+    maxPitch: number;
+    placeholder: boolean;
+  };
+
+  type Manifest = {
+    image: string;
+    cols: number;
+    rows: number;
+    /** "yaw" = one left→right sweep laid out row-major. */
+    axis?: "yaw" | "yaw-pitch";
+    /** Frames actually present, if the last row is short. */
+    count?: number;
+  };
+
+  const clamp = (v: number, lo: number, hi: number) =>
+    v < lo ? lo : v > hi ? hi : v;
+
+  function init(root: HTMLElement) {
+    const cfg: Cfg = JSON.parse(root.dataset.gaze || "{}");
+    const card = root.querySelector<HTMLElement>("[data-gaze-card]");
+    const sheen = root.querySelector<HTMLElement>("[data-gaze-sheen]");
+    if (!card) return;
+
+    const pupils = Array.from(
+      root.querySelectorAll<HTMLElement>("[data-gaze-pupil]"),
+    );
+    const reduce = matchMedia("(prefers-reduced-motion: reduce)");
+    const coarse = matchMedia("(pointer: coarse)");
+
+    // Target and current gaze direction, each normalised to [-1, 1].
+    let tx = 0;
+    let ty = 0;
+    let cx = 0;
+    let cy = 0;
+    let vx = 0;
+    let vy = 0;
+    // How hard to lean into the turn — ramps up as the cursor gets close.
+    let gain = 0.8;
+    // Rendered portrait width, the yardstick for pupil travel.
+    let span = card.offsetWidth || 168;
+    let raf = 0;
+    let idleSince = performance.now();
+    let pointerSeen = false;
+    let atlas: Manifest | null = null;
+    // Last sprite cell painted, for hysteresis and first-paint detection.
+    let lastIdx = -1;
+    let lastCol = -1;
+    let lastRow = -1;
+
+    const SPRING = 0.14;
+    const DAMP = 0.76;
+    const REST = 0.0004;
+
+    function aim(clientX: number, clientY: number) {
+      const r = card!.getBoundingClientRect();
+      const ox = r.left + r.width / 2;
+      const oy = r.top + r.height / 2;
+      span = r.width;
+      const dx = clientX - ox;
+      const dy = clientY - oy;
+      // Normalise against the room available on *that* side, so the gaze hits
+      // full deflection at the viewport edge even though the portrait sits
+      // well off-centre. Halving the viewport instead would clip the range.
+      tx = clamp(dx / Math.max(dx >= 0 ? innerWidth - ox : ox, 1), -1, 1);
+      ty = clamp(dy / Math.max(dy >= 0 ? innerHeight - oy : oy, 1), -1, 1);
+      const dist = Math.hypot(dx, dy);
+      // Leans in a little when you're close, but the floor stays high: how far
+      // the head turns should track *where* the cursor is, not how near it is.
+      gain = 0.8 + 0.2 * (1 - clamp(dist / 700, 0, 1));
+      pointerSeen = true;
+      idleSince = performance.now();
+      wake();
+    }
+
+    function idleDrift(now: number) {
+      // Slow figure-eight so the portrait never looks frozen.
+      const t = now / 1000;
+      tx = Math.sin(t * 0.42) * 0.5;
+      ty = Math.sin(t * 0.27) * 0.28;
+      gain = 0.5;
+    }
+
+    function paint() {
+      const yaw = cx * gain * cfg.maxYaw;
+      const pitch = -cy * gain * cfg.maxPitch;
+
+      if (atlas) {
+        // Quantise to a sprite cell. The 0.55-cell deadband is hysteresis: it
+        // stops a cursor parked on a cell boundary from strobing between two
+        // frames as the spring wobbles.
+        const total = atlas.count ?? atlas.cols * atlas.rows;
+        let col: number;
+        let row: number;
+        if (atlas.axis === "yaw-pitch") {
+          const cf = ((cx + 1) / 2) * (atlas.cols - 1);
+          const rf = ((cy + 1) / 2) * (atlas.rows - 1);
+          col = lastCol < 0 || Math.abs(cf - lastCol) > 0.55 ? Math.round(cf) : lastCol;
+          row = lastRow < 0 || Math.abs(rf - lastRow) > 0.55 ? Math.round(rf) : lastRow;
+        } else {
+          const f = ((cx + 1) / 2) * (total - 1);
+          const idx =
+            lastIdx < 0 || Math.abs(f - lastIdx) > 0.55 ? Math.round(f) : lastIdx;
+          lastIdx = idx;
+          col = idx % atlas.cols;
+          row = Math.floor(idx / atlas.cols);
+        }
+        if (col !== lastCol || row !== lastRow) {
+          card!.style.backgroundPosition = `${
+            atlas.cols > 1 ? (col / (atlas.cols - 1)) * 100 : 0
+          }% ${atlas.rows > 1 ? (row / (atlas.rows - 1)) * 100 : 0}%`;
+        }
+        lastCol = col;
+        lastRow = row;
+        // A hair of parallax on top of the frame swap sells the depth.
+        card!.style.transform = `translate3d(${cx * 3}px, ${cy * 2}px, 0)`;
+      } else {
+        card!.style.transform =
+          `translate3d(${cx * 4}px, ${cy * 3}px, 0) ` +
+          `rotateY(${yaw}deg) rotateX(${pitch}deg)`;
+      }
+
+      // Travel is a fraction of the portrait, not of the pupil — a percentage
+      // in translate() resolves against the element's own ~9px box, which
+      // works out to about one pixel of movement.
+      for (const p of pupils) {
+        p.style.transform = `translate(${cx * gain * span * 0.028}px, ${
+          cy * gain * span * 0.022
+        }px)`;
+      }
+      if (sheen) {
+        sheen.style.setProperty("--sheen-x", `${50 + cx * 32}%`);
+        sheen.style.setProperty("--sheen-y", `${50 + cy * 26}%`);
+      }
+    }
+
+    function tick(now: number) {
+      raf = 0;
+      if (!pointerSeen || now - idleSince > 2600) idleDrift(now);
+
+      vx = (vx + (tx - cx) * SPRING) * DAMP;
+      vy = (vy + (ty - cy) * SPRING) * DAMP;
+      cx += vx;
+      cy += vy;
+      paint();
+
+      const settled =
+        Math.abs(tx - cx) < REST &&
+        Math.abs(ty - cy) < REST &&
+        Math.abs(vx) < REST &&
+        Math.abs(vy) < REST;
+      // Idle drift never settles, so keep animating while it drives.
+      if (!settled || !pointerSeen || now - idleSince > 2600) wake();
+    }
+
+    function wake() {
+      if (!raf && !reduce.matches) raf = requestAnimationFrame(tick);
+    }
+
+    async function loadAtlas() {
+      if (!cfg.manifest) return;
+      try {
+        const res = await fetch(cfg.manifest, { cache: "force-cache" });
+        if (!res.ok) return;
+        const m: Manifest = await res.json();
+        if (!m?.image || !m.cols || !m.rows) return;
+        await new Promise<void>((ok, fail) => {
+          const img = new Image();
+          img.onload = () => ok();
+          img.onerror = fail;
+          img.src = m.image;
+        });
+        atlas = m;
+        card!.style.backgroundImage = `url("${m.image}")`;
+        card!.style.backgroundSize = `${m.cols * 100}% ${m.rows * 100}%`;
+        card!.dataset.mode = "atlas";
+        lastIdx = lastCol = lastRow = -1;
+        // Under reduced motion nothing ever animates, so paint the neutral
+        // middle frame once — otherwise the sheet's frame 0 (a full side
+        // profile) would sit there staring at the wall.
+        if (reduce.matches) paint();
+        else wake();
+      } catch {
+        /* No atlas yet — transform mode is a fine place to live. */
+      }
+    }
+
+    if (reduce.matches) {
+      // Honour the preference, but still upgrade to the atlas so the portrait
+      // at least renders the neutral, forward-facing frame.
+      loadAtlas();
+      return;
+    }
+
+    addEventListener("pointermove", (e) => aim(e.clientX, e.clientY), {
+      passive: true,
+    });
+    addEventListener(
+      "blur",
+      () => {
+        pointerSeen = false;
+      },
+      { passive: true },
+    );
+    addEventListener(
+      "resize",
+      () => {
+        span = card.offsetWidth || span;
+      },
+      { passive: true },
+    );
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden) wake();
+    });
+
+    // Touch devices get the idle drift rather than a dead portrait.
+    if (coarse.matches) pointerSeen = false;
+
+    loadAtlas();
+    wake();
+  }
+
+  for (const el of document.querySelectorAll<HTMLElement>("[data-gaze]")) {
+    init(el);
+  }
+</script>

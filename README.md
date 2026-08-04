@@ -20,6 +20,7 @@ npm run preview  # preview the built site
 | About page (experience, skills) | `src/pages/about.astro` |
 | Colors, fonts, typography | `src/styles/global.css` |
 | Layout / `<head>` / nav | `src/layouts/BaseLayout.astro` |
+| Portrait that follows the cursor | `src/components/GazePortrait.astro` — see [docs/gaze-portrait.md](docs/gaze-portrait.md) |
 
 ### Add a thought
 

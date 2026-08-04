@@ -1,5 +1,6 @@
 ---
 import BaseLayout from "../layouts/BaseLayout.astro";
+import GazePortrait from "../components/GazePortrait.astro";
 import { getCollection } from "astro:content";
 import { profile, socials, writing } from "../data/site";
 
@@ -14,10 +15,13 @@ const writingSorted = [...writing].sort((a, b) => b.date.localeCompare(a.date));
 ---
 
 <BaseLayout>
-  <header>
-    <h1>{profile.name}</h1>
-    <p class="role-line">{profile.role}</p>
-    <p class="tagline">{profile.tagline}</p>
+  <header class="intro">
+    <div class="intro-text">
+      <h1>{profile.name}</h1>
+      <p class="role-line">{profile.role}</p>
+      <p class="tagline">{profile.tagline}</p>
+    </div>
+    <GazePortrait alt={`${profile.name}, looking your way`} />
   </header>
 
   {profile.intro.map((para) => <p>{para}</p>)}
@@ -60,3 +64,31 @@ const writingSorted = [...writing].sort((a, b) => b.date.localeCompare(a.date));
     }
   </ul>
 </BaseLayout>
+
+<style>
+  /* Portrait sits beside the name on wide screens, above it on narrow ones. */
+  .intro {
+    display: flex;
+    align-items: flex-start;
+    gap: 2rem;
+  }
+  .intro-text {
+    min-width: 0;
+  }
+  /* The tagline's bottom margin belongs to the header, not the row. */
+  .intro .tagline {
+    margin-bottom: 0;
+  }
+  .intro {
+    margin-bottom: 2rem;
+  }
+
+  @media (max-width: 34rem) {
+    .intro {
+      flex-direction: column-reverse;
+      align-items: center;
+      text-align: center;
+      gap: 1.5rem;
+    }
+  }
+</style>

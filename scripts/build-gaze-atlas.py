@@ -14,6 +14,12 @@ side to the other and note the first and last frame numbers. Then:
 which writes `public/portrait/atlas.webp` + `atlas.json`. Nothing else to wire
 up — the component picks the atlas up on next load.
 
+For up/down tracking as well, film one sweep per head height and use `atlas2d`,
+passing the sweeps top (looking up) to bottom (looking down):
+
+    python3 scripts/build-gaze-atlas.py atlas2d \
+        --sweep up.mp4:41:160 --sweep level.mp4:38:155 --sweep down.mp4:44:158
+
 Shooting notes: hold the camera still, keep your head centred in frame, sweep
 left→right once at an even pace over ~4 seconds, and keep your eyes on the
 lens the whole way. Even lighting matters more than resolution.
@@ -26,6 +32,7 @@ The sprite-atlas approach follows github.com/agenticnotetaking/gazeportrait.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import shutil
 import subprocess
@@ -45,31 +52,48 @@ def die(msg: str) -> None:
     sys.exit(f"error: {msg}")
 
 
+def frames_dir(video: Path, fps: int) -> Path:
+    """Cache location for one video's frames.
+
+    Keyed on the video's identity *and* fps. A single shared directory keyed on
+    fps alone silently serves one video's frames for another — you'd build an
+    atlas of the wrong footage with no error to tell you.
+    """
+    try:
+        st = video.stat()
+        stamp = f"{video.resolve()}|{st.st_size}|{int(st.st_mtime)}|{fps}"
+    except OSError:
+        die(f"cannot read {video}")
+    key = hashlib.md5(stamp.encode()).hexdigest()[:8]
+    return WORK / "frames" / f"{video.stem}-{key}"
+
+
 def extract(video: Path, fps: int) -> list[Path]:
-    """Pull frames out of the video, reusing a previous extraction if the fps
-    matches — `sheet` and `atlas` must agree on frame numbering."""
-    marker = WORK / "fps"
-    if FRAMES.is_dir() and marker.is_file() and marker.read_text().strip() == str(fps):
-        frames = sorted(FRAMES.glob("*.png"))
+    """Pull frames out of the video, reusing a previous extraction of the same
+    video at the same fps — `sheet` and `atlas` must agree on frame numbering."""
+    if not video.is_file():
+        die(f"no such video: {video}")
+    out = frames_dir(video, fps)
+    if out.is_dir():
+        frames = sorted(out.glob("*.png"))
         if frames:
-            print(f"reusing {len(frames)} frames in {FRAMES}")
+            print(f"reusing {len(frames)} frames in {out}")
             return frames
 
     if not shutil.which("ffmpeg"):
         die("ffmpeg not found on PATH (brew install ffmpeg)")
-    if FRAMES.is_dir():
-        shutil.rmtree(FRAMES)
-    FRAMES.mkdir(parents=True)
+    if out.is_dir():
+        shutil.rmtree(out)
+    out.mkdir(parents=True)
 
     proc = subprocess.run(
         ["ffmpeg", "-v", "error", "-i", str(video), "-vf", f"fps={fps}",
-         str(FRAMES / "%05d.png")],
+         str(out / "%05d.png")],
     )
     if proc.returncode != 0:
         die("ffmpeg failed to extract frames")
 
-    marker.write_text(str(fps))
-    frames = sorted(FRAMES.glob("*.png"))
+    frames = sorted(out.glob("*.png"))
     if not frames:
         die("no frames extracted — is the input a video?")
     print(f"extracted {len(frames)} frames at {fps} fps")
@@ -123,32 +147,34 @@ def cmd_sheet(args: argparse.Namespace) -> None:
           "--start N --end M`")
 
 
-def cmd_atlas(args: argparse.Namespace) -> None:
-    frames = extract(Path(args.video), args.fps)
-    start, end = args.start, args.end
+def sample_sweep(
+    frames: list[Path], start: int, end: int, count: int, reverse: bool
+) -> list[Path]:
+    """Pick `count` frames spread evenly across one left→right sweep.
+
+    Evenly spaced rather than consecutive, so the selection spans the full range
+    of head angles no matter how long the clip is.
+    """
     if not (1 <= start < end <= len(frames)):
         die(f"--start/--end must be within 1..{len(frames)} and increasing")
-
-    grid = args.grid
-    count = args.count or grid * grid
     if count < 2:
-        die("--count must be at least 2")
-
+        die("frame count must be at least 2")
     span = frames[start - 1 : end]
-    # Sample evenly across the sweep rather than taking consecutive frames, so
-    # the atlas covers the full range of head angles regardless of clip length.
     picks = [span[round(i * (len(span) - 1) / (count - 1))] for i in range(count)]
-    if args.reverse:
-        picks.reverse()
+    return list(reversed(picks)) if reverse else picks
 
+
+def write_atlas(
+    cells: list[Path], cols: int, rows: int, axis: str, args: argparse.Namespace
+) -> None:
+    """Compose the sprite sheet and its manifest."""
     size = args.size
-    rows = (count + grid - 1) // grid
-    atlas = Image.new("RGB", (grid * size, rows * size), (0, 0, 0))
-    for i, path in enumerate(picks):
+    atlas = Image.new("RGB", (cols * size, rows * size), (0, 0, 0))
+    for i, path in enumerate(cells):
         with Image.open(path) as im:
             atlas.paste(
                 square(im, size, args.zoom, args.crop_y),
-                ((i % grid) * size, (i // grid) * size),
+                ((i % cols) * size, (i // cols) * size),
             )
 
     out_dir = Path(args.out)
@@ -163,19 +189,58 @@ def cmd_atlas(args: argparse.Namespace) -> None:
         "image": f"/{img_path.relative_to('public')}"
         if out_dir.parts and out_dir.parts[0] == "public"
         else f"/{img_path.name}",
-        "cols": grid,
+        "cols": cols,
         "rows": rows,
-        "count": count,
-        "axis": "yaw",
+        "count": len(cells),
+        "axis": axis,
         "frameSize": size,
     }
     (out_dir / "atlas.json").write_text(json.dumps(manifest, indent=2) + "\n")
 
     kb = img_path.stat().st_size / 1024
-    print(f"wrote {img_path} ({grid}x{rows} grid, {count} frames, {kb:.0f} KB)")
-    print(f"wrote {out_dir / 'atlas.json'}")
+    print(f"wrote {img_path} ({cols}x{rows} grid, {len(cells)} frames, {kb:.0f} KB)")
+    print(f"wrote {out_dir / 'atlas.json'} (axis: {axis})")
     if kb > 400:
         print("note: over 400 KB — try --size 256 or --quality 78 to trim it")
+
+
+def cmd_atlas2d(args: argparse.Namespace) -> None:
+    """Assemble one row per pitch, so the portrait tracks up/down as well."""
+    cols = args.cols
+    if cols < 2:
+        die("--cols must be at least 2")
+
+    sweeps = []
+    for spec in args.sweep:
+        # video:start:end — rsplit so Windows-style paths with colons survive.
+        parts = spec.rsplit(":", 2)
+        if len(parts) != 3:
+            die(f"--sweep wants VIDEO:START:END, got {spec!r}")
+        video, s, e = parts
+        try:
+            sweeps.append((Path(video), int(s), int(e)))
+        except ValueError:
+            die(f"--sweep START/END must be integers, got {spec!r}")
+
+    if len(sweeps) < 2:
+        die("--sweep at least twice (one per pitch row, top to bottom)")
+
+    cells: list[Path] = []
+    for video, s, e in sweeps:
+        frames = extract(video, args.fps)
+        cells += sample_sweep(frames, s, e, cols, args.reverse)
+
+    write_atlas(cells, cols, len(sweeps), "yaw-pitch", args)
+
+
+def cmd_atlas(args: argparse.Namespace) -> None:
+    frames = extract(Path(args.video), args.fps)
+    grid = args.grid
+    count = args.count or grid * grid
+    picks = sample_sweep(frames, args.start, args.end, count, args.reverse)
+
+    rows = (count + grid - 1) // grid
+    write_atlas(picks, grid, rows, "yaw", args)
 
 
 def main() -> None:
@@ -216,6 +281,28 @@ def main() -> None:
     atlas.add_argument("--out", default="public/portrait")
     framing(atlas)
     atlas.set_defaults(func=cmd_atlas)
+
+    def output(p: argparse.ArgumentParser) -> None:
+        p.add_argument("--size", type=int, default=320, help="cell size in px")
+        p.add_argument("--reverse", action="store_true",
+                       help="use if the sweeps run right→left")
+        p.add_argument("--format", choices=["webp", "jpg"], default="webp")
+        p.add_argument("--quality", type=int, default=82)
+        p.add_argument("--out", default="public/portrait")
+        framing(p)
+
+    a2 = sub.add_parser(
+        "atlas2d",
+        help="two-axis atlas: one sweep per pitch, tracks up/down too",
+        description="One --sweep per pitch row, ordered top (looking up) to "
+                    "bottom (looking down). Get START/END for each from `sheet`.",
+    )
+    a2.add_argument("--sweep", action="append", required=True, metavar="VIDEO:START:END",
+                    help="repeat once per pitch row, top to bottom")
+    a2.add_argument("--cols", type=int, default=7, help="yaw steps per row")
+    a2.add_argument("--fps", type=int, default=30)
+    output(a2)
+    a2.set_defaults(func=cmd_atlas2d)
 
     args = ap.parse_args()
     args.func(args)

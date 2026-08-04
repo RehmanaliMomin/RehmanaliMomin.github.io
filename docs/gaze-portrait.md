@@ -9,7 +9,8 @@ two modes, chosen automatically:
 | `atlas` | a sprite sheet of real head-turn frames | your head actually turns — left/right, and up/down with a 2D atlas |
 
 With no assets at all it draws an inline SVG placeholder so the interaction is
-visible. That's what ships today — there's no photo in the repo yet.
+visible. The site currently runs in `transform` mode on
+`public/portrait/me.jpg`; build an atlas to upgrade it.
 
 Credit: the sprite-atlas approach follows
 [gazeportrait](https://github.com/agenticnotetaking/gazeportrait) (MIT), which
@@ -38,9 +39,31 @@ where your eyes are, as percentages of the image:
 ```
 
 Open the image, read off the eye centres as % of width/height, and nudge until
-they sit right. Pupils on a real photo need this calibration — a few px off and
-it reads as a glitch rather than a gaze, which is why `eyes` is off by default
-for photos.
+they sit right.
+
+**Pupils are off by default for photos, and should usually stay off.** The
+overlay draws opaque dots, which only works when the underlying eyes are blank
+(as in the placeholder). Over a real photo the actual irises are still there, so
+you get a doubled, slightly-wrong eye — worse than no tracking. Glasses make it
+worse again. Real eye movement needs an atlas (step 2), not an overlay.
+
+### Preparing the photo
+
+`public/portrait/me.jpg` was cropped from a 1254x1254 source with:
+
+```python
+side, left, top = 1100, 70, 50          # 1100px box, offset into the original
+crop = im.crop((left, top, left + side, top + side))
+crop.resize((512, 512), Image.LANCZOS).save(
+    "public/portrait/me.jpg", quality=88, optimize=True, progressive=True)
+```
+
+Two things drove those numbers. The frame is a **circle**, so the head has to
+fit inside the inscribed circle or the hair clips at the edges — check that
+every head landmark's distance from the crop centre is less than `side / 2`.
+And the eyes want to land around 42% of the height; centred vertically reads as
+too much forehead. 512px covers the 168px frame at 3x DPR; the source PNG was
+2.1 MB, versus 42 KB out.
 
 ## Step 2 — the real head turn (30 minutes)
 

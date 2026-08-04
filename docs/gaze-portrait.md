@@ -83,9 +83,27 @@ That writes `public/portrait/atlas.webp` and `atlas.json`. Nothing to wire up:
 the component detects the manifest at build time and switches to atlas mode.
 Reload and your head follows the cursor.
 
+### Framing
+
+Phone footage is portrait, and a full-width square crop of it leaves your head
+small with a lot of headroom. `--zoom` tightens the crop and `--crop-y` places
+it vertically:
+
+```bash
+python3 scripts/build-gaze-atlas.py sheet turn.mp4 --zoom 1.5 --crop-y 0.18
+```
+
+Pass the same two flags to `sheet` and `atlas` — the contact sheet is your
+preview of the crop, so tune them there first.
+
+Don't over-zoom: your head *translates* across the frame as it turns, so a crop
+tight enough to fill the cell at centre will clip the extremes of the sweep.
+Leave margin on the left and right.
+
 Useful flags:
 
 - `--reverse` — the sweep runs right to left
+- `--zoom 1.5 --crop-y 0.18` — tighten and place the crop
 - `--grid 7 --count 49` — grid width and how many frames to sample
 - `--size 256 --quality 78` — shrink the atlas if it's over ~400 KB
 - `--out public/portrait` — where to write

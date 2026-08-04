@@ -21,7 +21,11 @@ import fs from "node:fs";
 import { fileURLToPath } from "node:url";
 
 interface Props {
-  /** Still portrait. Drives `transform` mode; ignored once an atlas loads. */
+  /**
+   * Still portrait. Drives `transform` mode; ignored once an atlas loads.
+   * Left unset, `public/portrait/me.{jpg,jpeg,png,webp,avif}` is picked up at
+   * build time — so dropping a headshot in is enough, no code change.
+   */
   src?: string;
   /**
    * Atlas manifest URL. Left unset, the default atlas path is auto-detected at
@@ -46,6 +50,19 @@ interface Props {
 }
 
 const DEFAULT_MANIFEST = "/portrait/atlas.json";
+// Checked in order; first one present wins.
+const DEFAULT_PHOTOS = [
+  "/portrait/me.jpg",
+  "/portrait/me.jpeg",
+  "/portrait/me.png",
+  "/portrait/me.webp",
+  "/portrait/me.avif",
+];
+
+/** Does this public/ path exist on disk? Resolved against this file, not cwd,
+    so it holds in both dev and build. */
+const inPublic = (p: string) =>
+  fs.existsSync(fileURLToPath(new URL(`../../public${p}`, import.meta.url)));
 
 const {
   src,
@@ -60,13 +77,10 @@ const {
   pupilSize = 5.5,
 } = Astro.props;
 
-// Resolved against this file, not cwd, so it holds in dev and in build.
-const onDisk = fileURLToPath(
-  new URL(`../../public${DEFAULT_MANIFEST}`, import.meta.url),
-);
-const manifestUrl = manifest ?? (fs.existsSync(onDisk) ? DEFAULT_MANIFEST : "");
+const manifestUrl = manifest ?? (inPublic(DEFAULT_MANIFEST) ? DEFAULT_MANIFEST : "");
+const photo = src ?? DEFAULT_PHOTOS.find(inPublic);
 
-const placeholder = !src;
+const placeholder = !photo;
 // Pupils need per-photo calibration, so they're opt-in for real photos but on
 // by default for the placeholder (whose eye coords we already know).
 const showEyes = eyes ?? placeholder;
@@ -140,7 +154,7 @@ const config = {
           <img
             class="gaze-art"
             data-gaze-frame
-            src={src}
+            src={photo}
             alt={alt}
             width={size}
             height={size}

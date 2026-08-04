@@ -6,7 +6,7 @@ two modes, chosen automatically:
 | Mode | What it needs | How it looks |
 | --- | --- | --- |
 | `transform` | one still photo | the photo tilts in 3D toward the cursor, pupils track it |
-| `atlas` | a sprite sheet of real head-turn frames | your head actually turns |
+| `atlas` | a sprite sheet of real head-turn frames | your head actually turns — left/right, and up/down with a 2D atlas |
 
 With no assets at all it draws an inline SVG placeholder so the interaction is
 visible. That's what ships today — there's no photo in the repo yet.
@@ -111,14 +111,29 @@ Useful flags:
 Frames land in `.gaze-work/` (gitignored) and are reused between the two
 commands, so re-running `atlas` with a different range is instant.
 
-### Vertical tracking
+## Step 3 — vertical tracking (optional)
 
-The single-sweep atlas is horizontal only — pitch falls back to a few pixels of
-parallax. For true up/down tracking you need a 2D grid: one sweep per head
-height (looking up, level, down), assembled so each row is a pitch and each
-column a yaw, with `"axis": "yaw-pitch"` in the manifest. The builder doesn't
-produce those yet; `gazeportrait`'s MediaPipe pipeline is the place to start if
-you want it.
+A single sweep is horizontal only: cursor height falls back to a couple of
+pixels of parallax. For real up/down tracking, film **one sweep per head
+height** — chin up, level, chin down — then assemble them into a 2D grid where
+each row is a pitch and each column a yaw:
+
+```bash
+# get START/END for each clip from `sheet` first
+python3 scripts/build-gaze-atlas.py atlas2d \
+  --sweep up.mp4:41:160 \
+  --sweep level.mp4:38:155 \
+  --sweep down.mp4:44:158 \
+  --cols 7 --zoom 1.25
+```
+
+Order the `--sweep` flags **top to bottom** — looking up first, looking down
+last. That writes `"axis": "yaw-pitch"`, and the component maps cursor x to the
+column and cursor y to the row.
+
+Three rows is plenty; the spring smoothing hides the coarseness. Keep your
+distance from the camera identical across the three clips, or the portrait will
+visibly jump size as it crosses a row boundary.
 
 ## Component reference
 

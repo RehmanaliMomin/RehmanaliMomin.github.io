@@ -71,7 +71,7 @@ too much forehead. 512px covers the 168px frame at 3x DPR; the source PNG was
 
 ## Step 1b — synthesise the head turn from that one photo
 
-This is what's live. It fakes the two cues the eye actually reads as a head
+This is what's live. It fakes the three cues the eye actually reads as a head
 turn, from a single still:
 
 ```bash
@@ -82,22 +82,41 @@ python3 scripts/synth-gaze-atlas.py --photo original.png
 Writes `public/portrait/atlas.{webp,json}` (11 yaw x 3 pitch = 33 frames,
 ~260 KB) and the component switches to atlas mode on the next build.
 
+**The head moves.** The head is segmented, the backdrop behind it is
+reconstructed by pyramid normalised convolution, and the head is pivoted about
+the neck over that reconstruction — full travel at the crown, none at the jaw,
+which is how a real head moves. Without the reconstruction the head drags a
+hole behind it.
+
 **Feature slide.** Under rotation a point at depth `z` moves by `z·sin(θ)`, so
 features are displaced by a depth profile peaking at the nose and falling to
-zero at the face edge. The silhouette deliberately doesn't move — shifting it
-would need the background inpainted behind the head, and a fixed outline with
-sliding features is convincing to about 20°.
+zero at the face edge.
 
 **Real iris movement.** The eye aperture is refilled with sclera and the actual
 iris is composited back at an offset, clipped to the eyelid polygon. The eyes
 that move are his own irises — which is why the opaque-dot overlay stays off.
 
-Two things worth knowing if you re-tune it:
+Five things worth knowing if you re-tune it. Each was a visible defect first:
 
 - Use a **parabolic** depth profile, not the cylinder's `sqrt(1-u²)`. The sqrt's
   gradient is infinite at the face edge, which stretches pixels there without
-  bound and smears the ear and sideburn. This was visible before the fix.
-- Keep `--max-yaw` under ~25. Nothing here can invent the far side of a face.
+  bound and smears the ear and sideburn.
+- The inpaint pyramid must run **down to 1×1**. Stop earlier and the coarse
+  cells covering the head are entirely hole — zero valid weight, so they fill
+  with black and that propagates back down as a dark blob.
+- Reconstruct the backdrop from **true background pixels only**, eroded. Filling
+  from "everything except the head" averages in the dark hair fringe and the
+  backdrop comes out grey.
+- The silhouette moves by the **pivot only**, not the pivot plus the feature
+  slide. Displacing the mask by both drags the jaw ~18px off the static neck and
+  opens a pale band under the chin. For the same reason the backdrop hole is
+  gated by the pivot falloff — the head only ever vacates above the neck.
+- Downscale frames with **BOX, not LANCZOS**. The composite puts near-black hair
+  against a smooth reconstructed backdrop; LANCZOS overshoots that step below
+  zero, clips to black, and rings a hard outline around the whole head.
+
+Keep `--max-yaw` under ~25 — nothing here can invent the far side of a face. And
+this only works over a plain, smooth backdrop; a busy one will not reconstruct.
 
 The atlas frames carry the warp, and the component adds **half** of the normal
 CSS tilt on top of them. The warp alone is legible but understated at 168px; the

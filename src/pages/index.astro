@@ -2,7 +2,7 @@
 import BaseLayout from "../layouts/BaseLayout.astro";
 import GazePortrait from "../components/GazePortrait.astro";
 import { getCollection } from "astro:content";
-import { profile, socials, writing } from "../data/site";
+import { profile, socials, writing, projects, github } from "../data/site";
 
 const dateFmt = (d: string | Date) =>
   new Date(d).toLocaleDateString("en-US", { year: "numeric", month: "long" });
@@ -29,6 +29,28 @@ const writingSorted = [...writing].sort((a, b) => b.date.localeCompare(a.date));
   <div class="socials">
     {socials.map((s) => <a href={s.href} rel="me">{s.label}</a>)}
   </div>
+
+  <h2>Projects</h2>
+  <ul class="entries">
+    {
+      projects.map((p) => (
+        <li>
+          <h3>
+            <a href={p.href} target="_blank" rel="noopener">
+              {p.name}
+            </a>
+          </h3>
+          <p class="blurb">{p.blurb}</p>
+          <span class="meta">
+            {p.lang} · <code class="install">{p.install}</code>
+          </span>
+        </li>
+      ))
+    }
+  </ul>
+  <p class="more">
+    <a href={github} target="_blank" rel="noopener">More on GitHub →</a>
+  </p>
 
   <h2>Writing</h2>
   <ul class="entries">
@@ -81,6 +103,20 @@ const writingSorted = [...writing].sort((a, b) => b.date.localeCompare(a.date));
   }
   .intro {
     margin-bottom: 2rem;
+  }
+
+  .install {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.9em;
+    background: var(--rule);
+    padding: 0.1em 0.35em;
+    border-radius: 4px;
+    overflow-wrap: anywhere;
+  }
+  .more {
+    font-family: var(--font-sans);
+    font-size: 0.95rem;
+    margin: 0.9rem 0 0;
   }
 
   @media (max-width: 34rem) {

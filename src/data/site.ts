@@ -19,10 +19,57 @@ export const profile = {
   location: "Bengaluru, India",
 };
 
+export const github = "https://github.com/RehmanaliMomin";
+
 export const socials = [
+  { label: "GitHub", href: github },
   { label: "LinkedIn", href: "https://www.linkedin.com/in/rehmanali-momin/" },
   { label: "Medium", href: "https://medium.com/@rehmanmomin" },
   { label: "Email", href: "mailto:rehmanmomin@gmail.com" },
+];
+
+// Open-source projects. Shown on the home page in this order.
+export const projects = [
+  {
+    name: "secretrail",
+    href: `${github}/secretrail`,
+    blurb:
+      "Finds the secrets you've already sent to AI coding agents. Scans Claude Code, Codex, Cursor, Gemini CLI and OpenClaw transcripts on your machine: gigabytes in under a second, 100% local, with masked output and a redact command.",
+    lang: "Go",
+    install: "brew install RehmanaliMomin/tap/secretrail",
+  },
+  {
+    name: "dafuq",
+    href: `${github}/dafuq`,
+    blurb:
+      "Fixes your previous console command. A fast rebuild of thefuck: all 169 rules ported and passing its full test suite, about 5× faster, with a local-first AI fallback and a mode coding agents can call.",
+    lang: "Go",
+    install: "brew install RehmanaliMomin/tap/dafuq",
+  },
+  {
+    name: "busfactor",
+    href: `${github}/busfactor`,
+    blurb:
+      "Finds the code that only one person (or nobody left) understands. Bus factor per directory from git history, a CODEOWNERS audit, and a CI gate for critical paths. Analyses all of Kubernetes in about 15 seconds.",
+    lang: "Go",
+    install: "brew install RehmanaliMomin/tap/busfactor",
+  },
+  {
+    name: "git-confess",
+    href: `${github}/git-confess`,
+    blurb:
+      "Writes your standup from git and your coding-agent history. A clean professional summary by default, and an --honest mode for what really happened.",
+    lang: "Go",
+    install: "brew install RehmanaliMomin/tap/git-confess",
+  },
+  {
+    name: "womm",
+    href: `${github}/womm`,
+    blurb:
+      "Works On My Machine: works out what a project really needs (toolchain versions, undocumented tools, services, env vars) and generates a reproducible devcontainer, so it works on everyone's machine.",
+    lang: "Go",
+    install: "brew install RehmanaliMomin/tap/womm",
+  },
 ];
 
 // Externally published articles (Medium, company blogs, etc.).

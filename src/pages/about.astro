@@ -21,8 +21,12 @@ import { profile, socials, experience, skills, education } from "../data/site";
         <li>
           <h3>{e.org}</h3>
           <span class="meta">{e.role} · {e.period}</span>
-          <ul>
-            {e.points.map((p) => <li class="blurb">{p}</li>)}
+          <ul class="exp-points">
+            {e.points.map((p) => (
+              <li class="blurb">
+                {p.label && <strong>{p.label}:</strong>} {p.text}
+              </li>
+            ))}
           </ul>
         </li>
       ))
@@ -54,3 +58,17 @@ import { profile, socials, experience, skills, education } from "../data/site";
     }
   </ul>
 </BaseLayout>
+
+<style>
+  .exp-points {
+    margin: 0.75rem 0 0;
+    padding-left: 1.25rem;
+  }
+  .exp-points li {
+    margin-top: 0.45rem;
+  }
+  .exp-points strong {
+    color: var(--fg);
+    font-weight: 600;
+  }
+</style>

@@ -5,15 +5,15 @@
 
 export const profile = {
   name: "Rehmanali Momin",
-  role: "Lead Backend Engineer",
+  role: "Staff Engineer",
   company: "Nightfall.AI",
   // One-liner shown under the name.
   tagline:
-    "Distributed systems, data platforms, and AI-native backends — built for scale and reliability.",
+    "Staff Engineer (9+ years) designing zero-to-one backend platforms across distributed systems, data infrastructure, and AI security.",
   // Landing intro. A couple of short paragraphs in your voice.
   intro: [
-    "I'm a backend engineer with 8+ years building large-scale distributed systems and data platforms. I work at the layer where reliability, cost, and scale collide — storage re-architectures moving billions of records, ingestion pipelines doing millions of events a day, and the observability that keeps them honest.",
-    "Right now I lead platform engineering for data-loss prevention across the SaaS apps enterprises live in, and I'm pushing on agentic, AI-driven software development — embedding AI through coding, review, deployment, and on-call to multiply what a team can ship.",
+    "I'm a Staff Engineer with 9+ years of experience designing and shipping zero-to-one backend platforms across distributed systems, data infrastructure, and AI security — owning them from architecture through load testing, launch, and on-call. Past work includes migrating 2B+ records with zero downtime and $800k+ a year in infrastructure savings.",
+    "At Nightfall.AI, I build agentic AI systems and AI security infrastructure — from an end-to-end SecOps Copilot and inline AI DLP to a multi-tenant MCP Gateway and compliance-API scanning — while setting standards for agent-driven development and mentoring engineers across teams.",
   ],
   email: "rehmanmomin@gmail.com",
   location: "Bengaluru, India",
@@ -72,15 +72,52 @@ export const projects = [
   },
 ];
 
-export const experience = [
+export interface ExperiencePoint {
+  label?: string;
+  text: string;
+}
+
+export interface ExperienceItem {
+  org: string;
+  role: string;
+  period: string;
+  points: ExperiencePoint[];
+}
+
+export const experience: ExperienceItem[] = [
   {
     org: "Nightfall.AI",
-    role: "Engineering — Platform / DLP",
-    period: "Mar 2026 – Present",
+    role: "Staff Engineer",
+    period: "Feb 2026 – Present",
     points: [
-      "Lead the platform powering data-loss prevention across the SaaS apps enterprises run on.",
-      "Scaling the Historical Scan Platform and real-time integration services to billions of records with strong reliability and observability.",
-      "Championing an agentic-AI-driven SDLC — embedding AI assistants across coding, triage, review, deployment, and on-call.",
+      {
+        label: "SecOps Copilot",
+        text: "Architected and built Nightfall's agentic AI copilot end to end (LangGraph, Claude on AWS Bedrock) — answering security teams' questions, sending scheduled briefs, and proposing approval-gated fixes. Built the harness, RAG over product docs, per-tenant MCP/gRPC tools, verified Snowflake queries, and LLM-as-judge evals covering 105 of 113 product scenarios.",
+      },
+      {
+        label: "Inline AI DLP",
+        text: "Built a Go service from scratch that scans AI-agent prompts and tool calls before the model runs at 149 ms p95 in prod (load-tested to 800+ req/s). Launched on Claude Code and claude.ai with a vendor-neutral core for OpenAI Codex, GitHub Copilot, and Google Antigravity behind LaunchDarkly flags, shadow mode, and Chronosphere alerts.",
+      },
+      {
+        label: "Managed MCP Gateway",
+        text: "Drove a multi-tenant MCP gateway to GA connecting Claude Code and Cursor to approved MCP servers. Hardened per-tenant OAuth 2.1, per-user credential brokering, redacted audit logging, and k6 load/failure-injection tests.",
+      },
+      {
+        label: "LLM Compliance-API DLP",
+        text: "Built a service scanning AI vendors' compliance APIs for sensitive data, launching on Claude with a pluggable provider interface for OpenAI, M365 Copilot, and Gemini, backed by a Redis per-org rate limiter and delta + full reconciliation sweeps.",
+      },
+      {
+        label: "Company-Wide AI Assistant",
+        text: "Built Nightfall's internal Slack AI assistant over indexed code, deployments, feature flags, docs, tickets, and logs (940+ questions from 43 colleagues across 100+ channels in 90 days, 97% answered), and extended it into a bug-triage agent that opens fix PRs until CI and review pass.",
+      },
+      {
+        label: "Scan Platform Migration & Security",
+        text: "Led migration of the Historical Scan Platform's 6 Go services from CockroachDB to Aurora PostgreSQL with staged cutovers; hardened webhook secret rotation and SOC 2 compliance across 28 repos.",
+      },
+      {
+        label: "AI-Driven SDLC",
+        text: "Ran an AI-assisted workflow across coding, review, deployment, and on-call, merging 1,000+ PRs across 25+ repos in 9 months while driving manual and load testing for each launch.",
+      },
     ],
   },
   {
@@ -88,11 +125,26 @@ export const experience = [
     role: "SDE I → SDE III",
     period: "Dec 2020 – Jan 2026",
     points: [
-      "Re-architected the storage layer for 2B+ interactions onto S3 + Snowflake + Kafka — 95% MongoDB footprint reduction, 30% cost cut, zero-downtime migration.",
-      "Redesigned the Snowflake warehouse strategy with compute/storage tuning and ML-driven autoscaling, saving $800k+ annually as org-wide SME.",
-      "Built a workflow-agnostic reconciliation engine with atomic stage claims, stage-aware retries, and queue replays — turning DLQ-driven recovery into a self-healing system.",
-      "Designed an agentic, multimodal AutoQA platform using planning + execution agents over transcripts, KBs, and screen recordings.",
-      "Re-designed ElasticSearch into a multi-tenant, horizontally scalable cluster — 10× ingestion scale and improved search latency.",
+      {
+        label: "High-Volume Storage & Data Pipeline Re-Architecture",
+        text: "Re-architected storage for 2B+ interactions across 6+ clusters onto S3 + Snowflake + Kafka — cutting MongoDB footprint by 95% and costs by 30% with zero-downtime migration and unified Kafka/Snowflake streaming.",
+      },
+      {
+        label: "Cost, Efficiency & Data Warehouse Optimization",
+        text: "Redesigned Snowflake warehouse strategy with compute/storage optimizations and ML-driven autoscaling, saving $800k+ annually as org-wide Snowflake SME, and built a Materialized Aggregations Platform for low-latency analytics.",
+      },
+      {
+        label: "Org-Wide Service Layer Separation",
+        text: "Introduced an org-wide architecture separating internal async workflows from external synchronous APIs via the API gateway to protect customer-facing reliability at scale.",
+      },
+      {
+        label: "Reconciliation Framework & Agentic AutoQA",
+        text: "Shipped a workflow-agnostic reconciliation engine (atomic stage claims, stage-aware retries, queue replays) turning DLQ recovery into self-healing pipelines, and designed the AI Evaluator multimodal AutoQA platform using planning and execution agents.",
+      },
+      {
+        label: "Elasticsearch, Moment Builder & Analytics (SDE I–II)",
+        text: "Redesigned Elasticsearch into a horizontally scalable multi-tenant cluster (10× ingestion scale), drove the rule- and ML-intent-based Advanced Moment Builder from prototype to GA, and built core components of the Snowflake/Looker analytics engine (20× scale).",
+      },
     ],
   },
   {
@@ -100,8 +152,10 @@ export const experience = [
     role: "Full Stack Developer",
     period: "Jun 2018 – Dec 2020",
     points: [
-      "Modernized legacy monoliths to Angular + scalable backend services adopted across Boeing programs.",
-      "Built CI/CD pipelines with SonarQube & Coverity, raising quality and delivery velocity.",
+      {
+        label: "Modernization & CI/CD",
+        text: "Migrated legacy monoliths to Angular and scalable backend services used across Boeing programs; built CI/CD pipelines with SonarQube & Coverity.",
+      },
     ],
   },
   {
@@ -109,22 +163,29 @@ export const experience = [
     role: "Software Engineer",
     period: "Jul 2017 – Jun 2018",
     points: [
-      "Built RESTful microservices powering web/mobile wellness apps and automated customer-success workflows.",
+      {
+        label: "Platform & Automation",
+        text: "Built REST microservices for web and mobile wellness apps, and automated customer-success workflows to cut manual support.",
+      },
     ],
   },
 ];
 
 export const skills = {
-  Languages: "Go, Java, JavaScript, TypeScript, Python, C#",
+  "AI & LLM":
+    "Agentic systems, LangGraph, LangChain, MCP, tool calling, RAG, text-to-SQL, LLM-as-judge evals, guardrails, prompt-injection defense, AWS Bedrock, Claude Agent SDK, Claude Code, Cursor",
+  Languages: "Go, Java, Python, TypeScript, JavaScript",
   "Data & Storage":
-    "MongoDB, Snowflake, ElasticSearch, S3, Redis, MySQL, SQL Server, Neo4j",
-  "Tools & Infra": "AWS, Kafka, Kong, Looker, Hevodata, n8n, Git, Cursor",
+    "Snowflake, Elasticsearch, MongoDB, PostgreSQL, Redis/Valkey, MySQL, S3",
+  Streaming: "Kafka, Snowflake streaming, AWS SQS",
+  "Cloud & Infra":
+    "AWS (Lambda, Secrets Manager, Aurora), Docker, Kubernetes, Terraform, CI/CD (GitHub Actions, CircleCI), gRPC/Protobuf, Kong, LaunchDarkly, Chronosphere",
 };
 
 export const education = [
   {
     school: "NIT Surat",
-    degree: "B.Tech, Electrical Engineering",
+    degree: "B.Tech, Electrical Engineering · CGPA: 7.94",
     period: "2013 – 2017",
   },
 ];

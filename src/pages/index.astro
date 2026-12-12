@@ -3,14 +3,13 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 import GazePortrait from "../components/GazePortrait.astro";
 import { getCollection } from "astro:content";
 import { profile, socials, writing, projects, github } from "../data/site";
-
-const dateFmt = (d: string | Date) =>
-  new Date(d).toLocaleDateString("en-US", { year: "numeric", month: "long" });
+import { formatDate } from "../utils/format";
 
 const thoughts = (await getCollection("thoughts"))
   .filter((t) => !t.data.draft)
   .sort((a, b) => b.data.date.valueOf() - a.data.date.valueOf());
 
+const recentThoughts = thoughts.slice(0, 4);
 const writingSorted = [...writing].sort((a, b) => b.date.localeCompare(a.date));
 ---
 
@@ -18,7 +17,7 @@ const writingSorted = [...writing].sort((a, b) => b.date.localeCompare(a.date));
   <header class="intro">
     <div class="intro-text">
       <h1>{profile.name}</h1>
-      <p class="role-line">{profile.role}</p>
+      <p class="role-line">{profile.role} · {profile.company}</p>
       <p class="tagline">{profile.tagline}</p>
     </div>
     <GazePortrait alt={`${profile.name}, looking your way`} />
@@ -36,20 +35,29 @@ const writingSorted = [...writing].sort((a, b) => b.date.localeCompare(a.date));
       projects.map((p) => (
         <li>
           <h3>
-            <a href={p.href} target="_blank" rel="noopener">
+            <a href={p.href} target="_blank" rel="noopener noreferrer">
               {p.name}
             </a>
           </h3>
           <p class="blurb">{p.blurb}</p>
-          <span class="meta">
-            {p.lang} · <code class="install">{p.install}</code>
+          <span class="meta install-row">
+            <span>{p.lang} ·</span>
+            <code class="install">{p.install}</code>
+            <button
+              type="button"
+              class="copy-btn"
+              data-copy={p.install}
+              aria-label={`Copy install command for ${p.name}`}
+            >
+              Copy
+            </button>
           </span>
         </li>
       ))
     }
   </ul>
   <p class="more">
-    <a href={github} target="_blank" rel="noopener">More on GitHub →</a>
+    <a href={github} target="_blank" rel="noopener noreferrer">More on GitHub →</a>
   </p>
 
   <h2>Writing</h2>
@@ -58,13 +66,13 @@ const writingSorted = [...writing].sort((a, b) => b.date.localeCompare(a.date));
       writingSorted.map((w) => (
         <li>
           <h3>
-            <a href={w.href} target="_blank" rel="noopener">
+            <a href={w.href} target="_blank" rel="noopener noreferrer">
               {w.title}
             </a>
           </h3>
           <p class="blurb">{w.blurb}</p>
           <span class="meta">
-            {w.venue} · {dateFmt(w.date)}
+            {w.venue} · {formatDate(w.date)}
           </span>
         </li>
       ))
@@ -74,18 +82,45 @@ const writingSorted = [...writing].sort((a, b) => b.date.localeCompare(a.date));
   <h2>Thoughts</h2>
   <ul class="entries">
     {
-      thoughts.map((t) => (
+      recentThoughts.map((t) => (
         <li>
           <h3>
             <a href={`/thoughts/${t.id}`}>{t.data.title}</a>
           </h3>
           {t.data.description && <p class="blurb">{t.data.description}</p>}
-          <span class="meta">{dateFmt(t.data.date)}</span>
+          <span class="meta">{formatDate(t.data.date)}</span>
         </li>
       ))
     }
   </ul>
+  {
+    thoughts.length > recentThoughts.length && (
+      <p class="more">
+        <a href="/thoughts">All thoughts ({thoughts.length}) →</a>
+      </p>
+    )
+  }
 </BaseLayout>
+
+<script is:inline>
+  (() => {
+    document.addEventListener("click", async (e) => {
+      const btn = e.target instanceof Element ? e.target.closest("[data-copy]") : null;
+      if (!(btn instanceof HTMLButtonElement)) return;
+      const text = btn.getAttribute("data-copy");
+      if (!text) return;
+      try {
+        await navigator.clipboard.writeText(text);
+        btn.textContent = "Copied";
+        btn.dataset.copied = "true";
+        setTimeout(() => {
+          btn.textContent = "Copy";
+          delete btn.dataset.copied;
+        }, 1600);
+      } catch {}
+    });
+  })();
+</script>
 
 <style>
   /* Portrait sits beside the name on wide screens, above it on narrow ones. */
@@ -105,6 +140,12 @@ const writingSorted = [...writing].sort((a, b) => b.date.localeCompare(a.date));
     margin-bottom: 2rem;
   }
 
+  .install-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.45rem;
+  }
   .install {
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
     font-size: 0.9em;
@@ -112,6 +153,24 @@ const writingSorted = [...writing].sort((a, b) => b.date.localeCompare(a.date));
     padding: 0.1em 0.35em;
     border-radius: 4px;
     overflow-wrap: anywhere;
+    user-select: all;
+  }
+  .copy-btn {
+    font-family: var(--font-sans);
+    font-size: 0.78rem;
+    line-height: 1.2;
+    padding: 0.18rem 0.5rem;
+    border: 1px solid var(--rule);
+    border-radius: 4px;
+    background: transparent;
+    color: var(--muted);
+    cursor: pointer;
+    transition: border-color 0.15s ease, color 0.15s ease;
+  }
+  .copy-btn:hover,
+  .copy-btn[data-copied="true"] {
+    border-color: var(--accent);
+    color: var(--accent);
   }
   .more {
     font-family: var(--font-sans);

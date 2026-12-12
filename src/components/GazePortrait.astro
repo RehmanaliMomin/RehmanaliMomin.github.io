@@ -358,6 +358,7 @@ const config = {
     // Rendered portrait width, the yardstick for pupil travel.
     let span = card.offsetWidth || 168;
     let raf = 0;
+    let inView = true;
     let idleSince = performance.now();
     let pointerSeen = false;
     let atlas: Manifest | null = null;
@@ -459,6 +460,7 @@ const config = {
 
     function tick(now: number) {
       raf = 0;
+      if (!inView || document.hidden) return;
       if (!pointerSeen || now - idleSince > 2600) idleDrift(now);
 
       vx = (vx + (tx - cx) * SPRING) * DAMP;
@@ -477,7 +479,9 @@ const config = {
     }
 
     function wake() {
-      if (!raf && !reduce.matches) raf = requestAnimationFrame(tick);
+      if (!raf && !reduce.matches && inView && !document.hidden) {
+        raf = requestAnimationFrame(tick);
+      }
     }
 
     async function loadAtlas() {
@@ -535,6 +539,22 @@ const config = {
     document.addEventListener("visibilitychange", () => {
       if (!document.hidden) wake();
     });
+    document.addEventListener(
+      "mouseleave",
+      () => {
+        pointerSeen = false;
+      },
+      { passive: true },
+    );
+    if ("IntersectionObserver" in window) {
+      new IntersectionObserver(
+        (entries) => {
+          inView = entries.some((e) => e.isIntersecting);
+          if (inView) wake();
+        },
+        { threshold: 0.01 },
+      ).observe(root);
+    }
 
     // Touch devices get the idle drift rather than a dead portrait.
     if (coarse.matches) pointerSeen = false;

@@ -1,31 +1,99 @@
 ---
 import BaseLayout from "../../layouts/BaseLayout.astro";
 import { getCollection, render } from "astro:content";
+import { formatDate, readingTime } from "../../utils/format";
 
 export async function getStaticPaths() {
-  const thoughts = await getCollection("thoughts");
-  return thoughts.map((entry) => ({
+  const thoughts = (await getCollection("thoughts"))
+    .filter((t) => !t.data.draft)
+    .sort((a, b) => b.data.date.valueOf() - a.data.date.valueOf());
+
+  return thoughts.map((entry, i) => ({
     params: { slug: entry.id },
-    props: { entry },
+    props: {
+      entry,
+      newer: i > 0 ? thoughts[i - 1] : null,
+      older: i < thoughts.length - 1 ? thoughts[i + 1] : null,
+    },
   }));
 }
 
-const { entry } = Astro.props;
+const { entry, newer, older } = Astro.props;
 const { Content } = await render(entry);
-const dateFmt = entry.data.date.toLocaleDateString("en-US", {
+const dateFmt = formatDate(entry.data.date, {
   year: "numeric",
   month: "long",
   day: "numeric",
 });
+const mins = readingTime(entry.body);
 ---
 
-<BaseLayout title={entry.data.title} description={entry.data.description}>
+<BaseLayout
+  title={entry.data.title}
+  description={entry.data.description}
+  ogType="article"
+  publishedTime={entry.data.date}
+>
   <a class="back" href="/thoughts">← Thoughts</a>
   <header>
     <h1>{entry.data.title}</h1>
-    <p class="meta">{dateFmt}</p>
+    <p class="meta">{dateFmt} · {mins} min read</p>
   </header>
   <article class="prose">
     <Content />
   </article>
+  {
+    (older || newer) && (
+      <nav class="post-nav" aria-label="Post navigation">
+        <div>
+          {older && (
+            <a href={`/thoughts/${older.id}`}>
+              <span class="meta">← Older</span>
+              <span class="post-nav-title">{older.data.title}</span>
+            </a>
+          )}
+        </div>
+        <div class="post-nav-next">
+          {newer && (
+            <a href={`/thoughts/${newer.id}`}>
+              <span class="meta">Newer →</span>
+              <span class="post-nav-title">{newer.data.title}</span>
+            </a>
+          )}
+        </div>
+      </nav>
+    )
+  }
 </BaseLayout>
+
+<style>
+  .post-nav {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1.5rem;
+    margin-top: 3.5rem;
+    padding-top: 1.5rem;
+    border-top: 1px solid var(--rule);
+    font-family: var(--font-sans);
+  }
+  .post-nav a {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+  }
+  .post-nav-next {
+    text-align: right;
+  }
+  .post-nav-title {
+    font-size: 0.95rem;
+    line-height: 1.35;
+  }
+  @media (max-width: 34rem) {
+    .post-nav {
+      grid-template-columns: 1fr;
+    }
+    .post-nav-next {
+      text-align: left;
+    }
+  }
+</style>

@@ -72,6 +72,63 @@ export const projects = [
   },
 ];
 
+export const experience = [
+  {
+    org: "Nightfall.AI",
+    role: "Engineering — Platform / DLP",
+    period: "Mar 2026 – Present",
+    points: [
+      "Lead the platform powering data-loss prevention across the SaaS apps enterprises run on.",
+      "Scaling the Historical Scan Platform and real-time integration services to billions of records with strong reliability and observability.",
+      "Championing an agentic-AI-driven SDLC — embedding AI assistants across coding, triage, review, deployment, and on-call.",
+    ],
+  },
+  {
+    org: "Observe.AI",
+    role: "SDE I → SDE III",
+    period: "Dec 2020 – Jan 2026",
+    points: [
+      "Re-architected the storage layer for 2B+ interactions onto S3 + Snowflake + Kafka — 95% MongoDB footprint reduction, 30% cost cut, zero-downtime migration.",
+      "Redesigned the Snowflake warehouse strategy with compute/storage tuning and ML-driven autoscaling, saving $800k+ annually as org-wide SME.",
+      "Built a workflow-agnostic reconciliation engine with atomic stage claims, stage-aware retries, and queue replays — turning DLQ-driven recovery into a self-healing system.",
+      "Designed an agentic, multimodal AutoQA platform using planning + execution agents over transcripts, KBs, and screen recordings.",
+      "Re-designed ElasticSearch into a multi-tenant, horizontally scalable cluster — 10× ingestion scale and improved search latency.",
+    ],
+  },
+  {
+    org: "Boeing India",
+    role: "Full Stack Developer",
+    period: "Jun 2018 – Dec 2020",
+    points: [
+      "Modernized legacy monoliths to Angular + scalable backend services adopted across Boeing programs.",
+      "Built CI/CD pipelines with SonarQube & Coverity, raising quality and delivery velocity.",
+    ],
+  },
+  {
+    org: "FeetApart Wellness",
+    role: "Software Engineer",
+    period: "Jul 2017 – Jun 2018",
+    points: [
+      "Built RESTful microservices powering web/mobile wellness apps and automated customer-success workflows.",
+    ],
+  },
+];
+
+export const skills = {
+  Languages: "Go, Java, JavaScript, TypeScript, Python, C#",
+  "Data & Storage":
+    "MongoDB, Snowflake, ElasticSearch, S3, Redis, MySQL, SQL Server, Neo4j",
+  "Tools & Infra": "AWS, Kafka, Kong, Looker, Hevodata, n8n, Git, Cursor",
+};
+
+export const education = [
+  {
+    school: "NIT Surat",
+    degree: "B.Tech, Electrical Engineering",
+    period: "2013 – 2017",
+  },
+];
+
 // Externally published articles (Medium, company blogs, etc.).
 export const writing = [
   {

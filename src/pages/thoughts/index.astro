@@ -1,9 +1,7 @@
 ---
 import BaseLayout from "../../layouts/BaseLayout.astro";
 import { getCollection } from "astro:content";
-
-const dateFmt = (d: Date) =>
-  d.toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" });
+import { formatDate, readingTime } from "../../utils/format";
 
 const thoughts = (await getCollection("thoughts"))
   .filter((t) => !t.data.draft)
@@ -14,7 +12,7 @@ const thoughts = (await getCollection("thoughts"))
   <h1>Thoughts</h1>
   <p class="tagline">
     Short notes and takes — mostly on building systems, AI in the dev loop, and
-    the craft of engineering.
+    the craft of engineering. <a href="/rss.xml">Subscribe via RSS</a>.
   </p>
 
   <ul class="entries">
@@ -25,7 +23,14 @@ const thoughts = (await getCollection("thoughts"))
             <a href={`/thoughts/${t.id}`}>{t.data.title}</a>
           </h3>
           {t.data.description && <p class="blurb">{t.data.description}</p>}
-          <span class="meta">{dateFmt(t.data.date)}</span>
+          <span class="meta">
+            {formatDate(t.data.date, {
+              year: "numeric",
+              month: "long",
+              day: "numeric",
+            })}{" "}
+            · {readingTime(t.body)} min read
+          </span>
         </li>
       ))
     }
